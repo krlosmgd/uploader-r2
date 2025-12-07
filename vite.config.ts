@@ -7,8 +7,8 @@ export default defineConfig({
   build: {
     lib: {
       entry: "src/index.ts",
-      name: "ByteMediaUploader",
-      fileName: "byte-media-uploader",
+      name: "Uploader",
+      fileName: "uploader",
       formats: ["es", "cjs", "umd"],
     },
     rollupOptions: {

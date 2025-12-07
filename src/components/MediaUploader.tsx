@@ -21,13 +21,9 @@ const MediaUploader: React.FC<MediaUploaderProps> = ({
 
   const handleChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
-
     if (!f) return;
-
     setFile(f);
-
     const uploadedUrl = await generateSignedUpload(f);
-
     if (uploadedUrl && onUploaded) {
       onUploaded(uploadedUrl);
     }

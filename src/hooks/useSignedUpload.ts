@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { uploadToR2 } from "../utils/uploadToR2";
+import axios, { type AxiosProgressEvent } from "axios";
 
+type UploadStatus = "idle" | "uploading" | "success" | "error";
 interface SignedUploadResponse {
   key: string;
   uploadUrl: string;
@@ -8,38 +9,66 @@ interface SignedUploadResponse {
 
 export function useSignedUpload() {
   const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [status, setStatus] = useState<UploadStatus>("idle");
 
   const generateSignedUpload = async (file: File): Promise<string | null> => {
     try {
       setUploading(true);
-
-      // 1. Get signed URL from backend
-        const res = await fetch("http://127.0.0.1:8000/api/r2/upload-url", {
-          method: "POST",
+      const request = await axios.post(
+        `${import.meta.env.VITE_API_BASE_URL}/r2/upload-url`,
+        {
+          filename: file.name,
+        },
+        {
           headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ 
-            filename: file.name
-          }),
-        });
+            "Content-Type": "application/json",
+          }
+        }
+      );
 
-      if (!res.ok) {
-        console.error("Error obteniendo firma de subida", res);
+      if (request.status !== 200) {
+        console.error("Error obteniendo firma de subida", request);
         return null;
       }
-     
-      const data: SignedUploadResponse = await res.json();
-      const uploaded = await uploadToR2(data.uploadUrl, file);
+
+      const data: SignedUploadResponse = await request.data;
+
+      const uploaded = await axios.put(
+        data.uploadUrl,
+        file,
+        {
+          headers: {
+            "Content-Type": file.type,
+          },
+          onUploadProgress: (progressEvent: AxiosProgressEvent) => {
+            const percentCompleted = Math.round(
+              (progressEvent.loaded * 100) / (progressEvent.total || 1)
+            );
+            setProgress(percentCompleted);
+          },
+        }
+      );
+      setStatus("success");
       if (!uploaded) return null;
-      return data.key; // Final URL stored in R2
+
+
+      return uploaded.config.url || null; // Final URL stored in R2
+
+      
     } catch (err) {
-      console.error("Error subiendo archivo:", err);
       return null;
     } finally {
       setUploading(false);
     }
   };
 
-  return { generateSignedUpload, uploading };
+  return {
+    generateSignedUpload,
+    uploading,
+    progress,
+    status,
+    setStatus,
+    setProgress,
+  };
 }
