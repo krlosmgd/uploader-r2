@@ -1,75 +1,145 @@
-# React + TypeScript + Vite
+# Byte Media Uploader
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Solución personalizada en React + TypeScript para subir archivos (imágenes y videos) a un servidor mediante URLs firmadas (presigned URLs). Incluye componentes listos para usar y hooks para gestionar el proceso de subida y previsualización.
 
-Currently, two official plugins are available:
+## Instalación
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Instala la librería y sus dependencias:
 
-## React Compiler
-
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
-
-Note: This will impact Vite dev & build performances.
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```sh
+npm install @krlosmgd/uploader axios hls.js react react-dom
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## Configuración
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Agrega la variable de entorno con la URL base de tu API:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```env
+VITE_API_BASE_URL=http://127.0.0.1:8000/api
 ```
+
+## Uso Básico
+
+### 1. Subida tradicional
+
+```tsx
+import { MediaUploader } from '@krlosmgd/uploader'
+
+function App() {
+  const handleUploaded = (url: string) => {
+    console.log('Archivo subido en:', url)
+  }
+
+  return <MediaUploader onUploaded={handleUploaded} />
+}
+```
+
+### 2. Drag & Drop
+
+```tsx
+import { MediaUploaderDragAndDrop } from '@krlosmgd/uploader'
+
+function App() {
+  const handleUploaded = (url: string) => {
+    alert('Archivo subido en: ' + url)
+  }
+
+  return <MediaUploaderDragAndDrop onUploaded={handleUploaded} />
+}
+```
+
+### 3. Previsualización de archivos
+
+```tsx
+import { MediaPreview } from '@krlosmgd/uploader'
+
+function PreviewExample({ file }: { file: File }) {
+  return <MediaPreview file={file} />
+}
+```
+
+### 4. Reproductor de video (incluye soporte para m3u8/HLS)
+
+```tsx
+import { VideoPlayer } from '@krlosmgd/uploader'
+
+function VideoExample() {
+  return <VideoPlayer src="https://mi-servidor.com/video.m3u8" />
+}
+```
+
+## Hook para subida personalizada
+
+Si quieres controlar el proceso de subida manualmente:
+
+```tsx
+import { useSignedUpload } from '@krlosmgd/uploader'
+
+function CustomUploader() {
+  const { generateSignedUpload, status, progress } = useSignedUpload()
+
+  const handleFile = async (file: File) => {
+    const url = await generateSignedUpload(file)
+    if (url) {
+      // Subida exitosa
+    } else {
+      // Error al subir
+    }
+  }
+
+  // ...tu lógica y UI
+}
+```
+
+## Manejo de errores
+
+- **Error de red o servidor:** Si la API no responde o devuelve error, el estado será `"error"`. Puedes mostrar un mensaje y permitir reintentar.
+- **Archivo no soportado:** Usa el componente `MediaPreview` para mostrar un mensaje si el formato no es válido.
+- **Progreso de subida:** El hook y los componentes muestran el progreso en tiempo real.
+- **Validación:** Puedes limitar los tipos de archivos aceptados usando la prop `accepted` en `MediaUploader`.
+
+## Ejemplo completo
+
+```tsx
+import {
+  MediaUploader,
+  MediaUploaderDragAndDrop,
+  MediaPreview,
+  VideoPlayer,
+  useSignedUpload
+} from '@krlosmgd/uploader'
+
+function App() {
+  const [fileUrl, setFileUrl] = useState<string | null>(null)
+
+  return (
+    <div>
+      <h1>Sube tu archivo</h1>
+      <MediaUploader onUploaded={setFileUrl} />
+      <MediaUploaderDragAndDrop onUploaded={setFileUrl} />
+      {fileUrl && (
+        <>
+          <h2>Previsualización</h2>
+          {/* Si es imagen/video, puedes usar MediaPreview o VideoPlayer */}
+          <VideoPlayer src={fileUrl} />
+        </>
+      )}
+    </div>
+  )
+}
+```
+
+## Consideraciones
+
+- La API debe implementar un endpoint `/r2/upload-url` que reciba el nombre del archivo y devuelva una URL firmada para la subida.
+- El archivo se sube directamente a la URL firmada usando un PUT.
+- El hook y los componentes gestionan el estado de subida, progreso y errores.
+- Soporta imágenes (`jpg`, `jpeg`, `png`, `webp`, `gif`) y videos (`mp4`, `mov`, `mkv`, `avi`, `webm`, `m3u8`).
+
+## Personalización
+
+Puedes adaptar los estilos y la lógica de los componentes según tus necesidades. Los componentes están pensados para ser reutilizables y fáciles de integrar.
+
+---
+
+¿Dudas o problemas? Revisa los logs en consola y asegúrate de que la API responde correctamente. Si el estado es `"error"`, revisa la conexión y los permisos del bucket/servidor.
